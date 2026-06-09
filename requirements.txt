@@ -1,0 +1,10 @@
+google-adk
+litellm
+groq
+python-dotenv
+pandas
+numpy
+matplotlib
+openpyxl
+gspread
+google-auth

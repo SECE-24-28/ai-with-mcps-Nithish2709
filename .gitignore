@@ -1,0 +1,8 @@
+venv/
+.adk/
+__pycache__/
+.env
+output/
+.DS_Store
+generate_sample_data.py
+global_superstore_2016.xlsx
