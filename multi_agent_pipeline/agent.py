@@ -15,7 +15,7 @@ load_dotenv(env_path)
 
 from google.adk.models.google_llm import Gemini
 from google.adk.agents import Agent
-from google.adk.tools.mcp_tool.mcp_toolset import MCPToolset, StdioConnectionParams
+from google.adk.tools.mcp_tool.mcp_toolset import MCPToolset, StdioConnectionParams, StdioServerParameters
 
 MODEL = Gemini(model="gemini-2.0-flash")
 
@@ -25,10 +25,10 @@ _servers_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 def _mcp(server_file: str) -> MCPToolset:
     return MCPToolset(
         connection_params=StdioConnectionParams(
-            server_params={
-                "command": sys.executable,
-                "args": [os.path.join(_servers_dir, server_file)],
-            }
+            server_params=StdioServerParameters(
+                command=sys.executable,
+                args=[os.path.join(_servers_dir, server_file)],
+            )
         )
     )
 
