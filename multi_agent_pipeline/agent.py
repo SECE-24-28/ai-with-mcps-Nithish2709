@@ -1,15 +1,8 @@
 """
 Multi-Agent Data Analysis Pipeline — Agent Definitions
 
-Defines the root Orchestrator agent and its 4 sub-agents using Google ADK
-with Groq API (via LiteLLM) as the LLM backend.
-
-Agents:
-  1. Orchestrator (root) — Coordinates the pipeline
-  2. Data Loader — Reads and validates CSV data
-  3. Data Cleaner — Fixes data quality issues
-  4. Analyst — Statistical analysis and insights
-  5. Visualizer — Charts and report generation
+Each agent connects to its own MCP server via MCPToolset (stdio transport).
+The Orchestrator delegates tasks sequentially to the four sub-agents.
 """
 
 import os
@@ -17,23 +10,27 @@ import sys
 
 from dotenv import load_dotenv
 
-# Load environment variables from .env
 env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 load_dotenv(env_path)
 
 from google.adk.models.google_llm import Gemini
 from google.adk.agents import Agent
+from google.adk.tools.mcp_tool.mcp_toolset import MCPToolset, StdioConnectionParams
 
-# Import tool functions
-from .tools.data_loader import load_csv_file, get_data_preview
-from .tools.data_cleaner import clean_data
-from .tools.analyst import analyze_data
-from .tools.visualizer import create_visualizations
+MODEL = Gemini(model="gemini-2.0-flash")
 
-# ── Model Configuration ──
-# Using native Google Gemini API
-MODEL = Gemini(model="gemini-3.1-flash-lite")
+# Resolve absolute paths to each MCP server script
+_servers_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcp_servers")
 
+def _mcp(server_file: str) -> MCPToolset:
+    return MCPToolset(
+        connection_params=StdioConnectionParams(
+            server_params={
+                "command": sys.executable,
+                "args": [os.path.join(_servers_dir, server_file)],
+            }
+        )
+    )
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -67,7 +64,7 @@ After loading, clearly state:
 - Whether to proceed with cleaning
 
 IMPORTANT: Always use the tools provided. Do not fabricate data.""",
-    tools=[load_csv_file, get_data_preview],
+    tools=[_mcp("data_loader_server.py")],
 )
 
 
@@ -103,7 +100,7 @@ After cleaning, clearly report:
 - Any warnings about outliers or issues
 
 IMPORTANT: Always use the clean_data tool. The cleaned file path is needed by the next agents.""",
-    tools=[clean_data],
+    tools=[_mcp("data_cleaner_server.py")],
 )
 
 
@@ -141,7 +138,7 @@ After analysis, present:
 - Actionable recommendations with priority
 
 IMPORTANT: Use the analyze_data tool. Present findings in a clear, business-friendly manner.""",
-    tools=[analyze_data],
+    tools=[_mcp("analyst_server.py")],
 )
 
 
@@ -176,7 +173,7 @@ After creating visualizations, report:
 - Summary metrics included in the report
 
 IMPORTANT: Always use the create_visualizations tool. Report the file paths so the user can find them.""",
-    tools=[create_visualizations],
+    tools=[_mcp("visualizer_server.py")],
 )
 
 
@@ -199,23 +196,23 @@ YOUR PRIMARY ROLE:
 PIPELINE SEQUENCE:
 When you receive a user request to analyze data, execute this pipeline:
 
-1. 📥 STEP 1 - LOAD DATA: Transfer to data_loader_agent
+1. STEP 1 - LOAD DATA: Transfer to data_loader_agent
    - Ask it to load the CSV file
    - If no file path given, use: data/sample_sales_data.csv
 
-2. 🧹 STEP 2 - CLEAN DATA: Transfer to data_cleaner_agent
+2. STEP 2 - CLEAN DATA: Transfer to data_cleaner_agent
    - Pass the original file path for cleaning
    - It will save cleaned data to output/cleaned_data.csv
 
-3. 📊 STEP 3 - ANALYZE: Transfer to analyst_agent
+3. STEP 3 - ANALYZE: Transfer to analyst_agent
    - Ask it to analyze output/cleaned_data.csv
    - It will find patterns, insights, and recommendations
 
-4. 📈 STEP 4 - VISUALIZE: Transfer to visualizer_agent
+4. STEP 4 - VISUALIZE: Transfer to visualizer_agent
    - Ask it to create charts from output/cleaned_data.csv
    - It will generate PNG charts and an Excel report
 
-5. ✅ STEP 5 - REPORT: After all agents complete, summarize:
+5. STEP 5 - REPORT: After all agents complete, summarize:
    - Key findings and insights
    - Charts created and their locations
    - Excel report location
@@ -224,12 +221,6 @@ When you receive a user request to analyze data, execute this pipeline:
 ERROR HANDLING:
 - If any agent returns an error, stop and report it
 - Suggest fixes (e.g., check file path, run previous step first)
-
-EXAMPLE INTERACTION:
-User: "Analyze my sales data from data/sample_sales_data.csv"
-You: "🚀 Starting analysis pipeline!
-     📥 Step 1: Loading data...
-     [Transfer to data_loader_agent]"
 
 IMPORTANT:
 - Always follow the pipeline sequence

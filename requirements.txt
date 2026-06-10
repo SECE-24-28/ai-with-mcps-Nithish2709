@@ -1,10 +1,7 @@
 google-adk
-litellm
-groq
+mcp[cli]
 python-dotenv
 pandas
 numpy
 matplotlib
 openpyxl
-gspread
-google-auth
